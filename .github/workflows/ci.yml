@@ -1,8 +1,19 @@
 name: ci
 on:
   pull_request:
+    paths-ignore:   # pure documentation; nothing in docs/ or the root *.md files is built or tested
+      - "docs/**"
+      - "*.md"
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+
+# A new push to a pull request cancels its older run; runs on main always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -14,11 +25,14 @@ jobs:
       matrix:
         os: [macos-15-intel, macos-15]   # Intel runners retire after Fall 2027 (brief §8.3); floor machine stays the macOS 11 test
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: engine/requirements-dev.txt
       - run: python -m pip install -r engine/requirements-dev.txt
       - run: python -m ruff check engine
       - run: python -m pytest engine -q
@@ -29,6 +43,7 @@ jobs:
       matrix:
         os: [macos-15-intel, macos-15]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: tools/build-swift.sh build   # universal, target macOS 11, ad-hoc signed
